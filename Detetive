@@ -1,0 +1,155 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TAM_NOME 50
+#define HASH_SIZE 10
+
+//--------------------------------------
+//        ESTRUTURA 1: MAPA (ÁRVORE BINÁRIA)
+//--------------------------------------
+
+typedef struct NoMapa {
+    char nome[TAM_NOME];
+    struct NoMapa *esq;   // Sala à esquerda
+    struct NoMapa *dir;   // Sala à direita
+} NoMapa;
+
+NoMapa* novoNoMapa(char nome[]) {
+    NoMapa* novo = (NoMapa*) malloc(sizeof(NoMapa));
+    strcpy(novo->nome, nome);
+    novo->esq = novo->dir = NULL;
+    return novo;
+}
+
+// Exibe o mapa da mansão em pré-ordem
+void exibirMapa(NoMapa *raiz) {
+    if (raiz == NULL) return;
+    printf("- %s\n", raiz->nome);
+    exibirMapa(raiz->esq);
+    exibirMapa(raiz->dir);
+}
+
+//--------------------------------------
+//        ESTRUTURA 2: ARVORE DE BUSCA (PISTAS)
+//--------------------------------------
+
+typedef struct NoPista {
+    char pista[TAM_NOME];
+    struct NoPista *esq;
+    struct NoPista *dir;
+} NoPista;
+
+NoPista* novaPista(char pista[]) {
+    NoPista* novo = (NoPista*) malloc(sizeof(NoPista));
+    strcpy(novo->pista, pista);
+    novo->esq = novo->dir = NULL;
+    return novo;
+}
+
+NoPista* inserirPista(NoPista* raiz, char pista[]) {
+    if (raiz == NULL) return novaPista(pista);
+
+    if (strcmp(pista, raiz->pista) < 0)
+        raiz->esq = inserirPista(raiz->esq, pista);
+    else
+        raiz->dir = inserirPista(raiz->dir, pista);
+
+    return raiz;
+}
+
+void exibirPistas(NoPista *raiz) {
+    if (raiz == NULL) return;
+    exibirPistas(raiz->esq);
+    printf("- %s\n", raiz->pista);
+    exibirPistas(raiz->dir);
+}
+
+//--------------------------------------
+//        ESTRUTURA 3: TABELA HASH (PISTA → SUSPEITO)
+//--------------------------------------
+
+typedef struct Par {
+    char pista[TAM_NOME];
+    char suspeito[TAM_NOME];
+    struct Par *prox;
+} Par;
+
+Par* tabela[HASH_SIZE];
+
+int hash(char pista[]) {
+    int soma = 0;
+    for (int i = 0; pista[i] != '\0'; i++)
+        soma += pista[i];
+    return soma % HASH_SIZE;
+}
+
+void inserirHash(char pista[], char suspeito[]) {
+    int h = hash(pista);
+
+    Par* novo = (Par*) malloc(sizeof(Par));
+    strcpy(novo->pista, pista);
+    strcpy(novo->suspeito, suspeito);
+    novo->prox = tabela[h];
+    tabela[h] = novo;
+}
+
+char* buscarSuspeito(char pista[]) {
+    int h = hash(pista);
+    Par* atual = tabela[h];
+
+    while (atual != NULL) {
+        if (strcmp(atual->pista, pista) == 0)
+            return atual->suspeito;
+        atual = atual->prox;
+    }
+
+    return NULL;
+}
+
+//--------------------------------------
+//        FUNÇÃO PRINCIPAL DO JOGO
+//--------------------------------------
+
+int main() {
+    // MAPA DA MANSÃO
+    NoMapa *mapa = novoNoMapa("Hall de Entrada");
+    mapa->esq = novoNoMapa("Biblioteca");
+    mapa->dir = novoNoMapa("Cozinha");
+
+    mapa->esq->esq = novoNoMapa("Porão");
+    mapa->esq->dir = novoNoMapa("Sala de Estudo");
+
+    // PISTAS (ÁRVORE DE BUSCA)
+    NoPista *pistas = NULL;
+    pistas = inserirPista(pistas, "Pegada lama");
+    pistas = inserirPista(pistas, "Chave dourada");
+    pistas = inserirPista(pistas, "Luvas queimadas");
+
+    // HASH (pista → suspeito)
+    inserirHash("Pegada lama", "Jardineiro");
+    inserirHash("Chave dourada", "Mordomo");
+    inserirHash("Luvas queimadas", "Cozinheiro");
+
+    printf("\n=== MAPA DA MANSÃO ===\n");
+    exibirMapa(mapa);
+
+    printf("\n=== PISTAS COLETADAS ===\n");
+    exibirPistas(pistas);
+
+    printf("\n=== RELACIONANDO PISTAS AOS SUSPEITOS ===\n");
+
+    char consulta[TAM_NOME];
+    printf("Digite o nome de uma pista para consultar o suspeito: ");
+    fgets(consulta, TAM_NOME, stdin);
+    consulta[strcspn(consulta, "\n")] = '\0';
+
+    char* s = buscarSuspeito(consulta);
+
+    if (s)
+        printf("Suspeito relacionado: %s\n", s);
+    else
+        printf("Nenhum suspeito encontrado para essa pista.\n");
+
+    return 0;
+}
